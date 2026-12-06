@@ -10,12 +10,9 @@ public class Timetable {
         Map<String, Integer> coachCounts = new HashMap<>();
 
         for (TreeMap<TimeOfDay, ArrayList<TrainingSession>> sessionsByTime : timetable.values()) {
-
             for (ArrayList<TrainingSession> sessions : sessionsByTime.values()) {
-
                 for (TrainingSession session : sessions) {
                     String coachName = session.getCoach().getSurname() + " " + session.getCoach().getName() + " " + session.getCoach().getMiddleName();
-
                     coachCounts.put(coachName, coachCounts.getOrDefault(coachName, 0) + 1);
                 }
             }
