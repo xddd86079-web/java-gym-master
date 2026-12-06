@@ -1,19 +1,21 @@
-
 package ru.yandex.practicum.gym;
 
 import java.util.*;
 
 public class Timetable {
 
-    private final Map<DayOfWeek, TreeMap<TimeOfDay, ArrayList<TrainingSession>>> timetable =
-            new HashMap<>();
+    private final Map<DayOfWeek, DaySchedule> timetable = new HashMap<>();
+
+    private static class DaySchedule {
+        private final Map<TimeOfDay, List<TrainingSession>> byTime = new HashMap<>();
+        private final NavigableMap<TimeOfDay, List<TrainingSession>> sorted = new TreeMap<>();
+    }
 
     public Map<String, Integer> getCountByCoaches() {
         Map<String, Integer> coachCounts = new HashMap<>();
 
-        for (TreeMap<TimeOfDay, ArrayList<TrainingSession>> sessionsByTime
-                : timetable.values()) {
-            for (ArrayList<TrainingSession> sessions : sessionsByTime.values()) {
+        for (DaySchedule day : timetable.values()) {
+            for (List<TrainingSession> sessions : day.byTime.values()) {
                 for (TrainingSession session : sessions) {
                     String coachName = session.getCoach().getSurname() + " "
                             + session.getCoach().getName() + " "
@@ -49,34 +51,36 @@ public class Timetable {
         DayOfWeek dayOfWeek = trainingSession.getDayOfWeek();
         TimeOfDay timeOfDay = trainingSession.getTimeOfDay();
 
-        timetable.putIfAbsent(dayOfWeek, new TreeMap<>());
-
-        TreeMap<TimeOfDay, ArrayList<TrainingSession>> sessions =
-                timetable.get(dayOfWeek);
-
-        sessions.putIfAbsent(timeOfDay, new ArrayList<>());
-        sessions.get(timeOfDay).add(trainingSession);
-    }
-
-    // Получение всех занятий за день
-    // Сложность O(1) в среднем
-    public TreeMap<TimeOfDay, ArrayList<TrainingSession>> getTrainingSessionsForDay(
-            DayOfWeek dayOfWeek) {
-        return timetable.getOrDefault(dayOfWeek, new TreeMap<>());
-    }
-
-    // Получение занятий за конкретный день и время
-    // Сложность O(log n) из-за TreeMap
-    public ArrayList<TrainingSession> getTrainingSessionsForDayAndTime(
-            DayOfWeek dayOfWeek, TimeOfDay timeOfDay) {
-
-        TreeMap<TimeOfDay, ArrayList<TrainingSession>> sessions =
-                timetable.get(dayOfWeek);
-
+        DaySchedule day = timetable.computeIfAbsent(dayOfWeek, key -> new DaySchedule());
+        List<TrainingSession> sessions = day.byTime.get(timeOfDay);
         if (sessions == null) {
-            return new ArrayList<>();
+            sessions = new ArrayList<>();
+            day.byTime.put(timeOfDay, sessions);
+            day.sorted.put(timeOfDay, Collections.unmodifiableList(sessions));
         }
+        sessions.add(trainingSession);
+    }
 
-        return sessions.getOrDefault(timeOfDay, new ArrayList<>());
+    // Получение всех занятий за день в порядке времени начала.
+    // Сложность O(1) в среднем: возвращаем представление без копирования.
+    public NavigableMap<TimeOfDay, List<TrainingSession>> getTrainingSessionsForDay(
+            DayOfWeek dayOfWeek) {
+        DaySchedule day = timetable.get(dayOfWeek);
+        if (day == null) {
+            return Collections.emptyNavigableMap();
+        }
+        return Collections.unmodifiableNavigableMap(day.sorted);
+    }
+
+    // Получение занятий за конкретный день и время.
+    // Сложность O(1) в среднем благодаря поиску в HashMap.
+    public List<TrainingSession> getTrainingSessionsForDayAndTime(
+            DayOfWeek dayOfWeek, TimeOfDay timeOfDay) {
+        DaySchedule day = timetable.get(dayOfWeek);
+        if (day == null) {
+            return Collections.emptyList();
+        }
+        List<TrainingSession> sessions = day.byTime.get(timeOfDay);
+        return sessions == null ? Collections.emptyList() : Collections.unmodifiableList(sessions);
     }
 }
